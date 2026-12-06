@@ -6,11 +6,13 @@ import {
   Folder,
   FolderOpen,
   List,
+  Palette,
   Plus,
   Search,
   Settings,
   Sparkles,
-  Star
+  Star,
+  Zap
 } from 'lucide-react';
 import { LEVELS, GAME_TYPES } from '../data/mebData';
 
@@ -30,7 +32,10 @@ export default function Sidebar({
   onSelectContent,
   onToggleFavorite,
   onOpenGenerator,
+  onOpenTemplates,
   onOpenSettings,
+  onOpenBatch,
+  batchStatus,
   activeProvider
 }) {
   const [search, setSearch] = useState('');
@@ -155,10 +160,10 @@ export default function Sidebar({
           </button>
         </div>
 
-        <div className="sidebar-actions">
+        <div className="sidebar-actions" style={{ flexDirection: 'column' }}>
           <button
             type="button"
-            className="btn btn-primary"
+            className={`btn ${activeView === 'generator' ? 'btn-primary' : ''}`}
             style={{ width: '100%' }}
             onClick={onOpenGenerator}
             aria-current={activeView === 'generator' ? 'page' : undefined}
@@ -166,6 +171,38 @@ export default function Sidebar({
             <Plus size={18} />
             Yeni İçerik Üret
           </button>
+
+          <button
+            type="button"
+            className={`btn ${activeView === 'templates' ? 'btn-primary' : ''}`}
+            style={{ width: '100%' }}
+            onClick={onOpenTemplates}
+            aria-current={activeView === 'templates' ? 'page' : undefined}
+          >
+            <Palette size={17} />
+            Şablonlar (5 Sahne)
+          </button>
+
+          {batchStatus && batchStatus.jobs && batchStatus.jobs.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ width: '100%', justifyContent: 'space-between' }}
+              onClick={onOpenBatch}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Zap size={14} />
+                {batchStatus.status === 'running'
+                  ? 'Kuyruk Çalışıyor'
+                  : batchStatus.status === 'paused'
+                  ? 'Kuyruk Duraklatıldı'
+                  : 'Kuyruk Tamamlandı'}
+              </span>
+              <span className="pill pill-primary">
+                {(batchStatus.counts?.done || 0) + (batchStatus.counts?.skipped || 0)}/{batchStatus.counts?.total || 0}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 

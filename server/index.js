@@ -14,6 +14,8 @@ import {
   deleteContent
 } from './storage.js';
 import { buildPrompts } from './prompts.js';
+import { compileStage16x9Html } from './stageShell.js';
+import { buildScormZipBuffer } from './scormExporter.js';
 import { generateWithAI, testProviderConnection, listProviderModels } from './aiService.js';
 import { SEED_CONTENTS } from './seedData.js';
 import {
@@ -22,6 +24,15 @@ import {
   getTymmUniteler,
   getTymmKazanimlar
 } from './tymmService.js';
+import {
+  getBatchStatus,
+  previewBatchItems,
+  startBatchQueue,
+  pauseBatchQueue,
+  resumeBatchQueue,
+  retryFailedBatchJobs,
+  clearBatchQueue
+} from './batchService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -138,6 +149,26 @@ app.get('/api/contents/:id', (req, res) => {
   res.json(item);
 });
 
+app.get('/api/contents/:id/scorm', async (req, res) => {
+  try {
+    const item = getContent(req.params.id);
+    if (!item) {
+      return res.status(404).json({ error: 'İçerik bulunamadı.' });
+    }
+    const zipBuffer = await buildScormZipBuffer(item);
+    const slug = (item.title || 'meb-etkinlik')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/gi, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 60);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${slug || 'meb_etkinlik'}_SCORM.zip"`);
+    res.send(zipBuffer);
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'SCORM paketi oluşturulamadı.' });
+  }
+});
+
 app.post('/api/contents/generate', async (req, res) => {
   try {
     const {
@@ -155,6 +186,7 @@ app.post('/api/contents/generate', async (req, res) => {
       accessibilityProfile = 'standart',
       visualStyle = 'svg_rich',
       templatePreset = 'none',
+      stageTheme = 'eba_classic',
       extraNotes = ''
     } = req.body || {};
 
@@ -178,15 +210,27 @@ app.post('/api/contents/generate', async (req, res) => {
       accessibilityProfile,
       visualStyle,
       templatePreset,
+      stageTheme,
       extraNotes
     });
 
     const generated = await generateWithAI(settings, systemPrompt, userPrompt, expectJson);
 
+    const isStage16x9 = gameType === 'stage16x9';
     const finalTitle =
       (title && title.trim()) ||
-      (mode === 'template' && generated?.title) ||
+      ((mode === 'template' || isStage16x9) && generated?.title) ||
       `${grade} ${subject}${topic ? ` - ${topic}` : ''} Etkinliği`;
+
+    const finalHtml = isStage16x9
+      ? compileStage16x9Html({
+          meta: { title: finalTitle, levelLabel, grade, subject, topic, outcome },
+          data: generated,
+          stageThemeId: stageTheme
+        })
+      : mode === 'html5'
+      ? generated
+      : null;
 
     const saved = saveContent({
       title: finalTitle,
@@ -196,15 +240,15 @@ app.post('/api/contents/generate', async (req, res) => {
       subject,
       topic,
       outcome,
-      mode,
+      mode: isStage16x9 ? 'html5' : mode,
       gameType,
       difficulty,
       itemCount,
       accessibilityProfile,
       templatePreset,
       provider: settings.activeProvider,
-      payload: mode === 'template' ? generated : null,
-      htmlContent: mode === 'html5' ? generated : null
+      payload: mode === 'template' && !isStage16x9 ? generated : null,
+      htmlContent: finalHtml
     });
 
     res.status(201).json(saved);
@@ -238,6 +282,49 @@ app.delete('/api/contents/:id', (req, res) => {
     return res.status(404).json({ error: 'İçerik bulunamadı.' });
   }
   res.json({ ok: true });
+});
+
+// Toplu Üretim Kuyruğu (Batch Queue) Uç Noktaları
+app.get('/api/batch/status', (_req, res) => {
+  res.json(getBatchStatus());
+});
+
+app.post('/api/batch/preview', async (req, res) => {
+  try {
+    const { kademeId, sinifId, dersId, scope, uniteId } = req.body || {};
+    if (!dersId || !sinifId) {
+      return res.status(400).json({ error: 'Önce kademe, sınıf ve ders seçin.' });
+    }
+    const preview = await previewBatchItems({ kademeId, sinifId, dersId, scope, uniteId });
+    res.json(preview);
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Kazanımlar taranamadı.' });
+  }
+});
+
+app.post('/api/batch/start', async (req, res) => {
+  try {
+    const status = await startBatchQueue(req.body || {});
+    res.status(201).json(status);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Toplu üretim başlatılamadı.' });
+  }
+});
+
+app.post('/api/batch/pause', (_req, res) => {
+  res.json(pauseBatchQueue());
+});
+
+app.post('/api/batch/resume', (_req, res) => {
+  res.json(resumeBatchQueue());
+});
+
+app.post('/api/batch/retry-failed', (_req, res) => {
+  res.json(retryFailedBatchJobs());
+});
+
+app.post('/api/batch/clear', (_req, res) => {
+  res.json(clearBatchQueue());
 });
 
 if (fs.existsSync(path.join(DIST_DIR, 'index.html'))) {

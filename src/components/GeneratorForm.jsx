@@ -5,18 +5,24 @@ import {
   ExternalLink,
   Layers,
   Loader2,
+  Palette,
   Settings,
   Sparkles,
-  Wand2
+  Wand2,
+  Zap
 } from 'lucide-react';
 import { GAME_TYPES } from '../data/mebData';
-import {
-  SUBJECT_TEMPLATES,
-  getMatchingTemplatesForSubject,
-  getTemplateById
-} from '../../shared/subjectTemplates';
+import { getStageThemeById } from '../../shared/stageThemes';
 
-export default function GeneratorForm({ onGenerated, onOpenSettings, activeProvider, hasApiKey }) {
+export default function GeneratorForm({
+  onGenerated,
+  onOpenSettings,
+  onOpenTemplates,
+  selectedStageTheme = 'eba_classic',
+  onOpenBatch,
+  activeProvider,
+  hasApiKey
+}) {
   // 1. Kademe / Sınıf (TYMM)
   const [kademeler, setKademeler] = useState([]);
   const [selectedKademeSinif, setSelectedKademeSinif] = useState('2::5'); // Varsayılan: Temel Eğitim :: 4. Sınıf
@@ -47,12 +53,11 @@ export default function GeneratorForm({ onGenerated, onOpenSettings, activeProvi
   const [tymmError, setTymmError] = useState('');
 
   // Stüdyo Ayarları
-  const [gameTypeId, setGameTypeId] = useState('auto');
+  const [gameTypeId, setGameTypeId] = useState('stage16x9');
   const [difficulty, setDifficulty] = useState('orta');
   const [itemCount, setItemCount] = useState(6);
   const [accessibilityProfile, setAccessibilityProfile] = useState('standart');
   const [visualStyle, setVisualStyle] = useState('svg_rich');
-  const [templatePreset, setTemplatePreset] = useState('none');
   const [title, setTitle] = useState('');
   const [extraNotes, setExtraNotes] = useState('');
 
@@ -242,23 +247,10 @@ export default function GeneratorForm({ onGenerated, onOpenSettings, activeProvi
   const displaySubject = isCustomDers ? customSubject.trim() || 'Özel Ders' : currentDers?.dersAdi || '';
   const displayTopic = isCustomUnite ? customTopic.trim() || 'Özel Konu' : currentUnite?.title || '';
   const displayOutcome = isCustomOutcome ? customOutcome.trim() : currentOutcomeObj?.text || '';
-
-  const recommendedTemplates = useMemo(
-    () => getMatchingTemplatesForSubject(displaySubject),
-    [displaySubject]
+  const activeStageTheme = useMemo(
+    () => getStageThemeById(selectedStageTheme),
+    [selectedStageTheme]
   );
-  const activeTemplateObj = useMemo(
-    () => (templatePreset !== 'none' ? getTemplateById(templatePreset) : null),
-    [templatePreset]
-  );
-  const templateGroups = useMemo(() => {
-    const groups = {};
-    for (const t of SUBJECT_TEMPLATES) {
-      if (!groups[t.subjectGroup]) groups[t.subjectGroup] = [];
-      groups[t.subjectGroup].push(t);
-    }
-    return groups;
-  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -310,7 +302,7 @@ export default function GeneratorForm({ onGenerated, onOpenSettings, activeProvi
           itemCount: Number(itemCount),
           accessibilityProfile,
           visualStyle,
-          templatePreset,
+          stageTheme: selectedStageTheme,
           extraNotes: enrichedNotes
         })
       });
@@ -622,85 +614,29 @@ export default function GeneratorForm({ onGenerated, onOpenSettings, activeProvi
             </div>
           </div>
 
-          <div className="field" style={{ marginBottom: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <label htmlFor="template-preset-select">
-                Ders Şablon Örneği (Bilişim, Fen ve Matematik Hazır Şablonları)
-              </label>
-              {activeTemplateObj ? (
-                <span className="pill pill-primary">{activeTemplateObj.badge} Şablonu</span>
-              ) : recommendedTemplates.length > 0 ? (
-                <span className="pill pill-primary">
-                  Bu ders için {recommendedTemplates.length} hazır şablon öneriliyor
-                </span>
-              ) : null}
-            </div>
-
-            <select
-              id="template-preset-select"
-              value={templatePreset}
-              onChange={(e) => {
-                const next = e.target.value;
-                setTemplatePreset(next);
-                // Zengin ders şablonu seçildiyse ve sade JSON şablon modundaysa HTML5 Otomatik moda al
-                if (next !== 'none') {
-                  const g = GAME_TYPES.find((item) => item.id === gameTypeId);
-                  if (g && g.mode === 'template') {
-                    setGameTypeId('auto');
-                  }
-                }
-              }}
-            >
-              <option value="none">Standart (Şablonsuz / Serbest Tasarım)</option>
-              {recommendedTemplates.length > 0 && (
-                <optgroup label={`⭐ ${displaySubject} İçin Önerilen Şablonlar`}>
-                  {recommendedTemplates.map((t) => (
-                    <option key={`rec-${t.id}`} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {Object.entries(templateGroups).map(([groupName, items]) => (
-                <optgroup key={groupName} label={`${groupName} Şablonları`}>
-                  {items.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-
-            {activeTemplateObj && (
-              <div
-                style={{
-                  marginTop: 6,
-                  padding: '10px 12px',
-                  borderRadius: 10,
-                  border: '1px solid var(--border)',
-                  borderLeft: `4px solid ${activeTemplateObj.accentColor}`,
-                  background: 'var(--surface)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6
-                }}
-              >
-                <div style={{ fontSize: '0.88rem' }}>{activeTemplateObj.summary}</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {activeTemplateObj.features.map((f, i) => (
-                    <span key={i} className="pill">
-                      ✓ {f}
-                    </span>
-                  ))}
-                </div>
+          <div className="active-theme-bar" style={{ marginBottom: 14 }}>
+            <div
+              className="active-theme-thumb"
+              dangerouslySetInnerHTML={{ __html: activeStageTheme.previewSvg }}
+            />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                Seçili Sahne Şablonu
               </div>
-            )}
+              <div style={{ fontWeight: 800, fontSize: '0.96rem' }}>{activeStageTheme.name}</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                {activeStageTheme.layoutLabel}
+              </div>
+            </div>
+            <button type="button" className="btn btn-sm" onClick={onOpenTemplates}>
+              <Palette size={15} />
+              Şablon Değiştir
+            </button>
           </div>
 
           <div className="field" style={{ marginBottom: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <label htmlFor="game-type-select">Etkinlik / Oyun Motoru (22 Seçenek — 2B / 3B / Animasyon / Oyun)</label>
+              <label htmlFor="game-type-select">Etkinlik / Oyun Motoru (23 Seçenek — 16:9 EBA / 2B / 3B / Animasyon / Oyun)</label>
               {(() => {
                 const activeGame = GAME_TYPES.find((g) => g.id === gameTypeId) || GAME_TYPES[0];
                 return <span className="pill pill-primary">{activeGame.badge}</span>;
@@ -747,7 +683,38 @@ export default function GeneratorForm({ onGenerated, onOpenSettings, activeProvi
           </div>
         </section>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <button
+            type="button"
+            className="btn"
+            disabled={loading || isCustomDers || !selectedDersId}
+            onClick={() => {
+              const selectedGame = GAME_TYPES.find((g) => g.id === gameTypeId) || GAME_TYPES[0];
+              onOpenBatch?.({
+                kademeId,
+                sinifId,
+                dersId: selectedDersId,
+                uniteId: selectedUniteId,
+                level: currentSinif?.levelKey || 'ortaokul',
+                levelLabel: currentKademe?.name || 'MEB',
+                grade: currentSinif?.seviye || '',
+                subject: currentDers?.dersAdi || '',
+                mode: selectedGame.mode,
+                gameType: selectedGame.id,
+                difficulty,
+                itemCount: Number(itemCount),
+                accessibilityProfile,
+                visualStyle,
+                stageTheme: selectedStageTheme,
+                extraNotes: extraNotes.trim()
+              });
+            }}
+            style={{ padding: '12px 18px' }}
+          >
+            <Zap size={18} />
+            Toplu Üret (Tüm Ders / Ünite)
+          </button>
+
           <button type="submit" className="btn btn-primary" disabled={loading} style={{ padding: '12px 24px', fontSize: '1rem' }}>
             {loading ? (
               <>

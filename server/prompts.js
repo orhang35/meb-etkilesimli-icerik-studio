@@ -1,4 +1,6 @@
 import { getTemplateById } from '../shared/subjectTemplates.js';
+import { getStageThemeById } from '../shared/stageThemes.js';
+import { buildStage16x9Prompt } from './stageShell.js';
 
 const LEVEL_GUIDANCE = {
   ilkokul:
@@ -69,13 +71,20 @@ export function buildPrompts({
   accessibilityProfile = 'standart',
   visualStyle = 'svg_rich',
   templatePreset = 'none',
+  stageTheme = 'eba_classic',
   extraNotes
 }) {
   const levelGuide = LEVEL_GUIDANCE[level] || LEVEL_GUIDANCE.ortaokul;
   const a11yGuide = A11Y_PROFILE_GUIDANCE[accessibilityProfile] || A11Y_PROFILE_GUIDANCE.standart;
   const visualGuide = VISUAL_STYLE_GUIDES[visualStyle] || VISUAL_STYLE_GUIDES.svg_rich;
+  const themeObj = getStageThemeById(stageTheme);
   const presetObj = templatePreset && templatePreset !== 'none' ? getTemplateById(templatePreset) : null;
-  const presetGuide = presetObj ? `\n${presetObj.promptBlueprint}\n` : '';
+  const presetGuide = [
+    themeObj ? `\nSEÇİLİ SAHNE ŞABLONU VE RENK TEMASI:\n${themeObj.promptGuide}\n` : '',
+    presetObj ? `\n${presetObj.promptBlueprint}\n` : ''
+  ]
+    .filter(Boolean)
+    .join('\n');
   const count = Math.min(12, Math.max(4, Number(itemCount) || 6));
   const difficultyText =
     difficulty === 'kolay'
@@ -83,6 +92,23 @@ export function buildPrompts({
       : difficulty === 'zor'
       ? 'Zor seviye (uygulama, analiz ve problem çözme odaklı)'
       : 'Orta seviye (kavrama ve uygulama dengeli)';
+
+  if (gameType === 'stage16x9') {
+    return buildStage16x9Prompt({
+      levelGuide,
+      a11yGuide,
+      presetGuide,
+      levelLabel,
+      grade,
+      subject,
+      topic,
+      outcome,
+      title,
+      difficultyText,
+      count,
+      extraNotes
+    });
+  }
 
   if (mode === 'html5') {
     const typeGuide = HTML5_TYPE_GUIDES[gameType] || HTML5_TYPE_GUIDES.auto;

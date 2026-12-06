@@ -4,6 +4,7 @@ import {
   Download,
   Maximize2,
   Minimize2,
+  Package,
   Pencil,
   Trash2,
   Type,
@@ -124,6 +125,15 @@ export default function AccessibilityBar({
             <Download size={16} />
             HTML İndir
           </button>
+          <a
+            href={`/api/contents/${encodeURIComponent(content.id)}/scorm`}
+            className="btn btn-sm btn-primary"
+            style={{ textDecoration: 'none' }}
+            title="EBA / Moodle uyumlu SCORM 1.2 (.zip) paketi olarak indir"
+          >
+            <Package size={16} />
+            SCORM (.zip)
+          </a>
           <button type="button" className="btn btn-sm" onClick={handleRenameClick} title="İçeriği yeniden adlandır">
             <Pencil size={15} />
             Adlandır
