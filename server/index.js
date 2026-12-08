@@ -15,7 +15,10 @@ import {
 } from './storage.js';
 import { buildPrompts } from './prompts.js';
 import { compileStage16x9Html } from './stageShell.js';
+import { TEMPLATE_DEMOS } from './templateDemos.js';
+import { getSkillTemplateDemoHtml } from './skillTemplateDemos.js';
 import { buildScormZipBuffer } from './scormExporter.js';
+import { listInstalledSkills } from './skillLoader.js';
 import { generateWithAI, testProviderConnection, listProviderModels } from './aiService.js';
 import { SEED_CONTENTS } from './seedData.js';
 import {
@@ -53,6 +56,27 @@ ensureSeedData(SEED_CONTENTS);
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, timestamp: new Date().toISOString() });
+});
+
+app.get('/api/skills', (_req, res) => {
+  res.json({ skills: listInstalledSkills() });
+});
+
+app.get('/api/templates/:id/demo', (req, res) => {
+  const id = String(req.params.id || 'eba_classic');
+  const customSkillHtml = getSkillTemplateDemoHtml(id);
+  if (customSkillHtml) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(customSkillHtml);
+  }
+  const demo = TEMPLATE_DEMOS[id] || TEMPLATE_DEMOS.eba_classic;
+  const html = compileStage16x9Html({
+    meta: demo.meta,
+    data: demo.data,
+    stageThemeId: id
+  });
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(html);
 });
 
 app.get('/api/tymm/kademeler', (_req, res) => {

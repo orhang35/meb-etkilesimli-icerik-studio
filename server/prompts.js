@@ -1,6 +1,7 @@
 import { getTemplateById } from '../shared/subjectTemplates.js';
 import { getStageThemeById } from '../shared/stageThemes.js';
 import { buildStage16x9Prompt } from './stageShell.js';
+import { getSkillContextForGeneration } from './skillLoader.js';
 
 const LEVEL_GUIDANCE = {
   ilkokul:
@@ -79,9 +80,11 @@ export function buildPrompts({
   const visualGuide = VISUAL_STYLE_GUIDES[visualStyle] || VISUAL_STYLE_GUIDES.svg_rich;
   const themeObj = getStageThemeById(stageTheme);
   const presetObj = templatePreset && templatePreset !== 'none' ? getTemplateById(templatePreset) : null;
+  const skillContext = getSkillContextForGeneration({ gameType, visualStyle });
   const presetGuide = [
     themeObj ? `\nSEÇİLİ SAHNE ŞABLONU VE RENK TEMASI:\n${themeObj.promptGuide}\n` : '',
-    presetObj ? `\n${presetObj.promptBlueprint}\n` : ''
+    presetObj ? `\n${presetObj.promptBlueprint}\n` : '',
+    skillContext
   ]
     .filter(Boolean)
     .join('\n');

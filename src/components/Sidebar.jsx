@@ -180,7 +180,7 @@ export default function Sidebar({
             aria-current={activeView === 'templates' ? 'page' : undefined}
           >
             <Palette size={17} />
-            Şablonlar (5 Sahne)
+            Şablonlar (9 Sahne)
           </button>
 
           {batchStatus && batchStatus.jobs && batchStatus.jobs.length > 0 && (

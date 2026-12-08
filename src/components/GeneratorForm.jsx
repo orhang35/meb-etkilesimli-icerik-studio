@@ -51,6 +51,7 @@ export default function GeneratorForm({
   const [customOutcome, setCustomOutcome] = useState('');
 
   const [tymmError, setTymmError] = useState('');
+  const [installedSkills, setInstalledSkills] = useState([]);
 
   // Stüdyo Ayarları
   const [gameTypeId, setGameTypeId] = useState('stage16x9');
@@ -97,7 +98,7 @@ export default function GeneratorForm({
     return kazanimData.outcomes?.[idx] || null;
   }, [kazanimData, selectedOutcomeIdx, isCustomOutcome]);
 
-  // 1) Kademeleri yükle
+  // 1) Kademeleri ve yüklü tasarım skill'lerini yükle
   useEffect(() => {
     fetch('/api/tymm/kademeler')
       .then((r) => r.json())
@@ -107,6 +108,13 @@ export default function GeneratorForm({
         }
       })
       .catch(() => setTymmError('Kademe listesi yüklenemedi.'));
+
+    fetch('/api/skills')
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data?.skills)) setInstalledSkills(data.skills);
+      })
+      .catch(() => {});
   }, []);
 
   // 2) Kademe/Sınıf değişince Dersleri TYMM'den yükle
@@ -633,6 +641,17 @@ export default function GeneratorForm({
               Şablon Değiştir
             </button>
           </div>
+
+          {installedSkills.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 14, fontSize: '0.8rem' }}>
+              <span style={{ fontWeight: 700, color: 'var(--text-muted)' }}>Aktif Tasarım Skill'leri:</span>
+              {installedSkills.map((sk) => (
+                <span key={sk.id} className="pill" title={sk.description || sk.name}>
+                  ✓ {sk.name}
+                </span>
+              ))}
+            </div>
+          )}
 
           <div className="field" style={{ marginBottom: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
